@@ -20,6 +20,8 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 #go b{font:700 clamp(54px,16vw,90px)/1 system-ui;color:#ff3d6e;text-shadow:0 0 24px #ff3d6e;animation:bt 1.1s infinite}
 @keyframes bt{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
 #go.hide{display:none}
+#song{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:999px;background:#e63946;color:#fff;font:700 clamp(20px,5.5vw,28px) Caveat,cursive;text-decoration:none;box-shadow:0 4px 18px rgba(230,57,70,.5);white-space:nowrap}
+#song.show{display:block}
 #yt{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;width:150px;height:84px;border-radius:10px;overflow:hidden;
   opacity:.85;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 #yt iframe{width:100%;height:100%;border:0}
@@ -27,6 +29,7 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 <canvas id="c" role="img" aria-label="Animated Christmas ASCII scene: snow turns to sunshine, flowers and a tree appear, a cat brings a heart that grows big and bursts"></canvas>
 <div id="cap" aria-live="polite"></div>
 <div id="yt"><div id="ytp"></div></div>
+<a id="song" href="https://www.youtube.com/watch?v=E8gmARGvPlI" target="_blank" rel="noopener">♫ Play Last Christmas</a>
 <button id="go" type="button"><b>♥</b>Tap to open</button>
 <script>
 {
@@ -98,24 +101,13 @@ function caption(t){
 const VIDS=['E8gmARGvPlI'];
 let yt=null,vi=0,want=false,ytOK=false;
 
-/* backup tune when YouTube can't play: Jingle Bells chorus on little synth bells */
-const N={C:523.25,D:587.33,E:659.25,F:698.46,G:783.99,c:261.63,g:392};
-const A1='E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 ';
-const MEL=(A1+'F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 '+A1+'F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4').trim().split(' ').map(x=>[x[0],parseFloat(x.slice(1))]);
-let ac=null,bellOn=false,bT=null,bi=0,bAt=0;const BEAT=.28;
-function bell(f,t,len){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),g2=ac.createGain();
-  o.type='sine';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*2;g2.gain.value=.25;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+Math.max(.5,len*1.2));
-  o.connect(g);o2.connect(g2).connect(g);g.connect(ac.destination);o.start(t);o2.start(t);o.stop(t+len*1.3+.5);o2.stop(t+len*1.3+.5);}
-function tick(){while(bAt<ac.currentTime+.4){const [n,b]=MEL[bi];bell(N[n],bAt,b*BEAT);if(bi%4===0)bell(N[bi%8?'g':'c'],bAt,.6);bAt+=b*BEAT;if(++bi>=MEL.length){bi=0;bAt+=BEAT*2}}}
-function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
-function startBells(){if(bellOn||ytOK||!ac)return;bellOn=true;bi=0;bAt=ac.currentTime+.1;bT=setInterval(tick,80)}
-function stopBells(){bellOn=false;clearInterval(bT)}
+/* if the embedded player can't play here, offer the song as a link */
+const showSong=()=>document.getElementById('song').classList.add('show');
 window.onYouTubeIframeAPIReady=()=>{
   yt=new YT.Player('ytp',{videoId:VIDS[vi],playerVars:{playsinline:1,rel:0,controls:1},events:{
     onReady:()=>{document.getElementById('yt').style.display='block';if(want)yt.playVideo()},
-    onStateChange:e=>{if(e.data===1){ytOK=true;stopBells()}if(e.data===0)yt.playVideo()},
-    onError:()=>{document.getElementById('yt').style.display='none';if(want)startBells()}
+    onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('song').classList.remove('show')}if(e.data===0)yt.playVideo()},
+    onError:()=>{document.getElementById('yt').style.display='none';if(want)showSong()}
   }});
 };
 const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
@@ -123,9 +115,8 @@ const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe
 let start=null;
 document.getElementById('go').addEventListener('click',e=>{
   e.currentTarget.classList.add('hide');start=performance.now();want=true;
-  unlock();
   try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(err){}
-  setTimeout(()=>{if(!ytOK)startBells()},3500);
+  setTimeout(()=>{if(!ytOK)showSong()},3500);
 });
 
 function frame(now){
