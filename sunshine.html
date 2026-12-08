@@ -20,8 +20,6 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 #go b{font:700 clamp(54px,16vw,90px)/1 system-ui;color:#ff3d6e;text-shadow:0 0 24px #ff3d6e;animation:bt 1.1s infinite}
 @keyframes bt{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
 #go.hide{display:none}
-#song{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:999px;background:#e63946;color:#fff;font:700 clamp(20px,5.5vw,28px) Caveat,cursive;text-decoration:none;box-shadow:0 4px 18px rgba(230,57,70,.5);white-space:nowrap}
-#song.show{display:block}
 #yt{display:none;position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.001;pointer-events:none;overflow:hidden}
 #mute{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:46px;height:46px;border:0;border-radius:50%;background:rgba(45,22,64,.55);color:#fff;font-size:22px;cursor:pointer}
 #mute.show{display:block}
@@ -30,7 +28,6 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 <canvas id="c" role="img" aria-label="Animated Christmas ASCII scene: snow turns to sunshine, flowers and a tree appear, a cat brings a heart that grows big and bursts"></canvas>
 <div id="cap" aria-live="polite"></div>
 <div id="yt"><div id="ytp"></div></div>
-<a id="song" href="https://www.youtube.com/watch?v=E8gmARGvPlI" target="_blank" rel="noopener">♫ Play Last Christmas</a>
 <button id="mute" type="button" aria-label="Music on or off">♫</button>
 <button id="go" type="button"><b>♥</b>Tap to open</button>
 <script>
@@ -78,6 +75,7 @@ for(let r=0;r<G-4;r++)for(let c=0;c<C;c++){
 const PAL=['#ff3d6e','#ff8fab','#ff006e','#ffb3c6','#ffd23f'];
 let taps=[];
 cv.addEventListener('pointerdown',e=>{
+  if(start!==null)trySong();
   const gx=(e.clientX-ox)/cw-.5,gy=(e.clientY-oy)/ch-.5,b=performance.now()/1000;
   for(let i=0;i<16;i++){const a=Math.random()*6.283,v=3+Math.random()*8;
     taps.push({x:gx,y:gy,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-3,b,c:PAL[i%5],ch:Math.random()<.75?'♥':'*'});}
@@ -103,13 +101,13 @@ function caption(t){
 const VIDS=['E8gmARGvPlI'];
 let yt=null,vi=0,want=false,ytOK=false;
 
-/* if the embedded player can't play here, offer the song as a link */
-const showSong=()=>document.getElementById('song').classList.add('show');
+/* phones only start sound inside a tap, so any tap retries the song until it plays */
+const trySong=()=>{if(ytOK)return;try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(e){}};
 window.onYouTubeIframeAPIReady=()=>{
   yt=new YT.Player('ytp',{videoId:VIDS[vi],playerVars:{playsinline:1,rel:0,controls:1},events:{
     onReady:()=>{document.getElementById('yt').style.display='block';if(want)yt.playVideo()},
-    onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('mute').classList.add('show');document.getElementById('song').classList.remove('show')}if(e.data===0)yt.playVideo()},
-    onError:()=>{document.getElementById('yt').style.display='none';if(want)showSong()}
+    onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('mute').classList.add('show')}if(e.data===0)yt.playVideo()},
+    onError:()=>{}
   }});
 };
 const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
@@ -120,7 +118,6 @@ document.getElementById('mute').addEventListener('click',e=>{if(!yt)return;const
 document.getElementById('go').addEventListener('click',e=>{
   e.currentTarget.classList.add('hide');start=performance.now();want=true;
   try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(err){}
-  setTimeout(()=>{if(!ytOK)showSong()},3500);
 });
 
 function frame(now){
