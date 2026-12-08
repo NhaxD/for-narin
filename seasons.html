@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seasons for Narin</title>
+<meta name="claude:search" content="A glowing dot-matrix animation of a lakeside tree with a rope swing, drawn live by code. The seasons cycle from spring blossoms to summer sparkles, autumn leaves and winter snow, while the lake glitters and once a cycle the sparkles form a heart. A status line and a scrolling code panel sit under the scene, like a generative ASCII art reel.">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet, tender, a little nerdy
+   IDEA a generative dot-matrix film with its own source code running underneath
+   PICTURE lakeside tree and swing through four seasons, lit dots on black
+   COLOUR the season's own greens, pinks, ambers, snow whites; code panel near-black
+   TYPE JetBrains Mono; LAYOUT scene on top, status line, code panel below */
+html,body{margin:0;height:100%;background:#040605;overflow:hidden;color:#d6e6cf;font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#wrap{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#scene{position:relative;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#stat{position:absolute;left:12px;right:12px;bottom:8px;font-size:12px;white-space:pre;overflow:hidden;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000}
+#msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:clamp(14px,4vw,20px);font-weight:700;color:#fff;text-shadow:0 0 12px rgba(255,120,170,.9),0 1px 3px #000;white-space:nowrap;opacity:0;pointer-events:none}
+#code{height:clamp(140px,24vh,240px);background:#070b08;border-top:1px solid #1b2a1d;display:grid;grid-template-rows:auto minmax(0,1fr);font-size:11.5px}
+#bar{display:flex;justify-content:space-between;padding:5px 12px;background:#0d140f;color:#9fb79a}
+#src{margin:0;padding:6px 12px;overflow:hidden;line-height:1.55;color:#3f5642;white-space:pre}
+#src .on{color:#cfe8c4;background:#13201a}
+#go{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:12px;border:0;width:100%;background:rgba(4,6,5,.7);color:#d6e6cf;font:700 16px "JetBrains Mono",monospace;cursor:pointer}
+#go b{font:700 64px/1 system-ui;color:#ff4f8b;text-shadow:0 0 24px #ff4f8b;animation:bt 1.1s infinite}
+@keyframes bt{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
+#go.hide{display:none}
+#yt{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.001;pointer-events:none;overflow:hidden}
+#yt iframe{width:100%;height:100%;border:0}
+#mute{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:20px;cursor:pointer}
+#mute.show{display:block}
+</style></head><body>
+<div id="wrap">
+  <div id="scene"><canvas id="cv" role="img" aria-label="Dot-matrix animation of a tree and swing by a lake through the four seasons"></canvas><div id="msg"></div><div id="stat"></div></div>
+  <div id="code"><div id="bar"><span>for_narin.js</span><span id="fps">running · 30 fps</span></div><pre id="src"></pre></div>
+</div>
+<div id="yt"><div id="ytp"></div></div>
+<button id="mute" type="button" aria-label="Music on or off">♫</button>
+<button id="go" type="button"><b>♥</b>tap to open</button>
+<script id="main">
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const off=document.createElement('canvas'),octx=off.getContext('2d');
+let W=0,H=0,cell=6,cols=0,rows=0,img=null,mask=null,dpr=1;
+let top=[],edge=[],drip=[];
+
+// the grid: one glowing dot per cell, drawn through a black mask with round holes
+function size(){
+  const r=cv.getBoundingClientRect();W=r.width;H=r.height;if(!W||!H)return;
+  dpr=Math.min(devicePixelRatio||1,2);cell=Math.max(5,Math.sqrt(W*H/15000));
+  cols=Math.ceil(W/cell);rows=Math.ceil(H/cell);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  off.width=cols;off.height=rows;img=octx.createImageData(cols,rows);
+  mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+  const m=mask.getContext('2d'),cs=cell*dpr;
+  m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);m.globalCompositeOperation='destination-out';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){m.beginPath();m.arc((x+.5)*cs,(y+.5)*cs,cs*.4,0,6.2832);m.fill()}
+  const px=cell/H;top=[];edge=[];drip=[];
+  for(let x=0;x<cols;x++){const X=(x+.5-cols/2)*px;
+    top[x]=.40+fbm(X*7+3,1)*.08;
+    edge[x]=.27+.08*fbm(X*4+1,3);
+    const d=vn(X*22+5,7);drip[x]=d>.52?(d-.52)*.75:0;}
+}
+let rt=null;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(size,120)});
+
+// noise
+const hash=(x,y)=>{let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const hash3=(x,y,t)=>hash(x+Math.imul(t|0,1013),y+Math.imul(t|0,7919));
+function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y)=>vn(x,y)*.55+vn(x*2.1,y*2.1)*.3+vn(x*4.3,y*4.3)*.15;
+const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+const sm=k=>k*k*(3-2*k);
+const mx3=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+
+// the seasons: spring, summer, autumn, winter
+const NAMES=['spring','summer','autumn','winter'],SEC=11;
+const P={
+  sky:[[176,214,236],[130,196,228],[222,170,120],[176,190,212]],
+  sky2:[[248,228,236],[226,244,196],[250,214,160],[226,232,244]],
+  far:[[90,146,92],[42,104,52],[150,88,40],[118,128,142]],
+  can1:[[112,168,86],[48,112,36],[170,60,26],[80,64,56]],
+  can2:[[255,182,212],[196,232,92],[250,176,56],[236,240,250]],
+  lake:[[86,164,186],[44,134,158],[76,110,134],[150,180,204]],
+  gr1:[[86,150,64],[76,138,34],[130,108,44],[196,206,224]],
+  gr2:[[170,214,106],[204,232,86],[204,168,74],[250,252,255]],
+  dens:[.78,1,.6,.05]
+};
+const LINES=['you make every season beautiful','i am always here for you, narin','smile for me ♥'];
+
+// falling things: petals, fireflies, leaves, snow
+const parts=Array.from({length:90},(_,i)=>({X:0,Y:2,s:Math.random(),k:0,ph:Math.random()*6.28}));
+function spawn(p,si,half,fresh){
+  p.k=si;p.X=(Math.random()*2-1)*half;p.ph=Math.random()*6.28;p.s=.5+Math.random();
+  p.Y=si===1?.42+Math.random()*.5:(fresh?Math.random()*.9:-.02-Math.random()*.3);
+}
+
+let start=null,last=0,fpsT=0,fpsN=0,fps=30,cycle=0;
+const stat=document.getElementById('stat'),msg=document.getElementById('msg');
+
+function render(t,dt){
+  const D=img.data,px=cell/H,half=W/H/2,tx=Math.min(.24,half-.09);
+  const se=(t/SEC+1)%4,si=Math.floor(se),fr=se-si,k=sm(cl((fr-.72)/.28)),sn=(si+1)%4;
+  const g=n=>mx3(P[n][si],P[n][sn],k);
+  const sky=g('sky'),sky2=g('sky2'),far=g('far'),c1=g('can1'),c2=g('can2'),lake=g('lake'),g1=g('gr1'),g2=g('gr2');
+  const dens=P.dens[si]+(P.dens[sn]-P.dens[si])*k,snow=(si===3?1-k:0)+(sn===3?k:0);
+  const sunX=-.2,sunY=.09,wind=Math.sin(t*.7)*.04;
+  const by=.17,ax1=tx-.31,ax2=tx-.18,L=.44,th=(.14-.07*snow)*Math.sin(t*1.2);
+  const bY=X=>by-.012*((tx-X)/.45);
+  const a1y=bY(ax1),a2y=bY(ax2),mxs=(ax1+ax2)/2+L*Math.sin(th),mys=(a1y+a2y)/2+L*Math.cos(th);
+  const rw=Math.max(.0045,px*.55);
+  const lakeTop=.5,heartOn=si===1&&fr>.12&&fr<.62?Math.sin((fr-.12)/.5*Math.PI):0;
+  const tf=Math.floor(t*6);let spk=0;
+  for(let y=0;y<rows;y++){const Y=(y+.5)/rows;
+    for(let x=0;x<cols;x++){
+      const X=(x+.5-cols/2)*px,ds=Math.hypot(X-sunX,(Y-sunY)*1.2),glow=Math.exp(-ds*4.5);
+      const shore=.645+.008*Math.sin(X*18);let c;
+      if(Y<lakeTop){
+        const q=Y/lakeTop;c=mx3(sky,sky2,q);c[0]+=glow*70;c[1]+=glow*60;c[2]+=glow*30;
+        if(Y>top[x]){const n=fbm(X*14,Y*14);c=[far[0]*(.6+n*.6),far[1]*(.6+n*.6),far[2]*(.6+n*.6)];
+          if(snow>.4&&Y<top[x]+.012)c=[230,236,246];}
+      }else if(Y<shore){
+        const rip=vn(X*26,Y*95-t*1.4),col=Math.exp(-Math.abs(X-sunX)*7),depth=(Y-lakeTop)/(shore-lakeTop);
+        const f=.72+rip*.45+col*.25-depth*.12;c=[lake[0]*f,lake[1]*f,lake[2]*f];
+        if(Y<lakeTop+.025){const m=.75;c=[c[0]*m,c[1]*m,c[2]*m]}
+        if(hash3(x,y,tf+(x%5))>.988-col*.07*(1-snow*.6)){c=[255,255,240];spk++}
+        if(heartOn){const dx=(X-mxs*.2+.04)/.085,dy=-(Y-.572)/.065+.15,h=(dx*dx+dy*dy-1)**3-dx*dx*dy*dy*dy;
+          if(h<=0&&hash3(x,y,tf)<heartOn*.92){c=[255,206,226];spk++}}
+      }else{
+        const n=fbm(X*10,Y*16),m=cl(n*1.3-.25+(1-Y)*.35);c=mx3(g1,g2,m);
+        let sh=1;if(Math.abs(X-tx-.02)<.22&&Y<.78)sh*=.72;
+        const ex=(X-mxs)/.075,ey=(Y-.7)/.018;if(ex*ex+ey*ey<1)sh*=.7;
+        if(Y>.9)sh*=1-(Y-.9)*2.5;c=[c[0]*sh,c[1]*sh,c[2]*sh];
+      }
+      // trunk
+      const tw=.02+.02*cl(Y/.35)+Math.max(0,Y-.55)*.16;
+      const limb=seg(X,Y,tx,.32,tx-.15,.03)<.011+(Y-.03)*.03||seg(X,Y,tx,.26,tx+.11,.0)<.009+Y*.03;
+      if(limb||Math.abs(X-tx)<tw&&Y>.0&&Y<.84){const n=vn(X*70,Y*7),lit=X<tx-tw*.4?1.35:1;
+        c=[58*(.7+n*.6)*lit,41*(.7+n*.6)*lit,30*(.7+n*.6)*lit];
+        if(snow>.5&&X<tx-tw*.6&&hash(x,y)>.7)c=[220,226,238];}
+      // branch
+      if(X>tx-.46&&X<tx){const yb=bY(X),thk=.006+.006*((X-tx+.46)/.46);
+        if(Math.abs(Y-yb)<Math.max(thk,px*.6)){c=[70,52,38];if(snow>.4&&Y<yb)c=[236,240,250]}}
+      // swing
+      const sx1=mxs-.065,sx2=mxs+.065;
+      if(seg(X,Y,ax1,a1y,sx1,mys)<rw||seg(X,Y,ax2,a2y,sx2,mys)<rw)c=[204,178,132];
+      if(X>mxs-.08&&X<mxs+.08&&Math.abs(Y-mys)<Math.max(.008,px*.7))c=[166,124,80];
+      // canopy
+      const ey2=edge[x]+drip[x]*(1-.6*(1-dens));
+      if(Y<ey2&&dens>.06){const f=fbm(X*8+wind*(1-Y)*3,Y*8+t*.03),thr=1.05-dens*(.5+(edge[x]-Y)*1.7);
+        if(f>thr){const m=cl((f-thr)*2.4+glow*.9+(vn(X*34,Y*34)-.5)*.7);let cc=mx3(c1,c2,m);
+          const sh=Y>edge[x]-.04?.78:1;c=Y>edge[x]?mx3(cc,c1,.35):[cc[0]*sh,cc[1]*sh,cc[2]*sh];}}
+      if(dens<.5&&Y<edge[x]+.02){const rr=Math.abs(vn(X*9,Y*9)-.5);
+        if(rr<.016*(1-dens))c=snow>.5&&hash(x,y)>.55?[236,240,250]:[64,50,44];}
+      const j=.88+.24*hash(x*3+1,y*5+2),o=(y*cols+x)*4;D[o]=c[0]*j;D[o+1]=c[1]*j;D[o+2]=c[2]*j;D[o+3]=255;
+    }
+  }
+  // particles
+  let leaves=0;
+  for(const p of parts){
+    if(p.Y>1.02||p.Y<-.5||p.k!==si&&p.k!==sn&&!(p.k===si))spawn(p,si,half,false);
+    if(p.k===1){p.X+=Math.sin(t*.9+p.ph)*.012*dt;p.Y+=Math.cos(t*.7+p.ph*2)*.01*dt;if(p.Y<.4)p.Y=.4}
+    else{const sp=p.k===3?.05:.07;p.Y+=sp*p.s*dt;p.X+=(Math.sin(t*1.8+p.ph)*.05+wind*.6)*dt}
+    if(p.X<-half-.05)p.X=half;if(p.X>half+.05)p.X=-half;
+    const x=Math.floor(p.X/px+cols/2),y=Math.floor(p.Y*rows);if(x<0||y<0||x>=cols||y>=rows)continue;
+    let c;if(p.k===0)c=[255,190,220];else if(p.k===1){const a=.5+.5*Math.sin(t*3+p.ph*3);if(a<.35)continue;c=[255,240,140*a+60]}
+    else if(p.k===2){c=p.ph>3?[236,120,40]:[250,190,60];leaves++}else c=[250,252,255];
+    const o=(y*cols+x)*4;D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];
+  }
+  octx.putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=false;const cs=cell*dpr;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.drawImage(off,0,0,cols*cs,rows*cs);ctx.drawImage(mask,0,0);
+  const sname=k>.5?NAMES[sn]:NAMES[si];
+  stat.textContent=`${sname}  sparkles ${spk}  leaves ${leaves}  swing ${(th*57.3).toFixed(1)}°  ♥ narin`;
+  if(heartOn>0){if(!msg.dataset.on){msg.dataset.on=1;msg.textContent=LINES[cycle%LINES.length]}msg.style.opacity=cl(heartOn*1.6)}
+  else if(msg.dataset.on){delete msg.dataset.on;msg.style.opacity=0;cycle++}
+}
+function seg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=cl(((px-ax)*dx+(py-ay)*dy)/l);return Math.hypot(px-ax-u*dx,py-ay-u*dy)}
+
+// the code panel shows this very script, one line lighting up at a time
+const srcEl=document.getElementById('src'),fpsEl=document.getElementById('fps');
+const SRC=document.getElementById('main').textContent.split('\n').map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim());
+const esc=s=>s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]);
+let srcI=0,srcT=0;
+function code(){const n=14,a=Math.max(0,srcI-4);let h='';
+  for(let i=a;i<a+n&&i<SRC.length;i++)h+=i===srcI?`<span class="on">${esc(SRC[i])}</span>\n`:esc(SRC[i])+'\n';
+  srcEl.innerHTML=h;srcI=(srcI+1)%SRC.length}
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!cols){size();if(!cols)return}
+  if(now-last<32)return;const dt=Math.min(.1,(now-last)/1000);last=now;
+  fpsN++;if(now-fpsT>1000){fps=fpsN;fpsN=0;fpsT=now;fpsEl.textContent=`running · ${fps} fps`}
+  const t=(now-(start??0))/1000+(start===null?SEC*.15:0);
+  render(t,dt);
+  if(now-srcT>700){srcT=now;code()}
+}
+size();for(const p of parts)spawn(p,1,W/H/2||.4,true);
+requestAnimationFrame(frame);
+
+// music: Last Christmas through a hidden YouTube player; phones only allow sound after a tap
+const VIDS=['E8gmARGvPlI'];let yt=null,ytOK=false,want=false;
+window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDS[0],playerVars:{playsinline:1,rel:0},events:{
+  onReady:()=>{if(want)trySong()},
+  onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('mute').classList.add('show')}if(e.data===0)yt.playVideo()}}})};
+const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+const trySong=()=>{if(ytOK)return;try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(e){}};
+document.getElementById('go').addEventListener('click',e=>{e.currentTarget.classList.add('hide');want=true;start=performance.now();trySong()});
+document.getElementById('scene').addEventListener('pointerdown',()=>{if(want)trySong()});
+document.getElementById('mute').addEventListener('click',e=>{if(!yt)return;const b=e.currentTarget;
+  if(yt.isMuted()){yt.unMute();b.textContent='♫'}else{yt.mute();b.textContent='✕'}});
+}
+</script></body></html>
