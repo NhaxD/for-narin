@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Little Sunshine</title>
+<meta name="claude:search" content="An animated ASCII art scene with no words. A rain cloud drifts away as the sun rises, flowers grow, a small cat walks in, and little hearts gather into a big beating heart that bursts like fireworks. Tapping the screen releases a spray of tiny hearts. Like a cheerful text-mode greeting card.">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE tender, playful, wordless
+   IDEA a text-mode greeting card that plays like a tiny film
+   PICTURE full-screen ASCII scene: rain to sunshine, flowers, cat, beating heart
+   COLOUR night navy into peach dawn, pink-to-red hearts
+   TYPE JetBrains Mono bold; LAYOUT one full-bleed canvas */
+html,body{margin:0;height:100%;background:#0b1026;overflow:hidden}
+canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+</style></head><body>
+<canvas id="c" role="img" aria-label="Animated ASCII scene: rain turns to sunshine, flowers grow, a cat brings a heart that grows big and bursts"></canvas>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const C=44,R=30,G=23,T=32,HR=9;
+let W,H,cw,ch,ox,oy,fs;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(d,0,0,d,0,0);fs=Math.min(W/(C*.62),H/(R*1.15));cw=fs*.62;ch=fs*1.15;ox=(W-C*cw)/2;oy=(H-R*ch)/2;};
+addEventListener('resize',size);size();
+
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=p=>1-Math.pow(1-p,3);
+const mix=(a,b,k)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k));
+const l3=(a,b,c,k)=>k<.5?mix(a,b,k*2):mix(b,c,(k-.5)*2);
+const rgb=a=>`rgb(${a})`;
+const hash=n=>(Math.imul(n,2654435761)>>>0);
+let rs=7;const rnd=()=>(rs=(rs*16807)%2147483647)/2147483647;
+
+function put(x,y,s,col,a=1,glow=0){
+  if(a<=0)return;ctx.globalAlpha=cl(a);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=glow;
+  for(let i=0;i<s.length;i++){const c=s[i];if(c!==' ')ctx.fillText(c,ox+(x+i+.5)*cw,oy+(y+.5)*ch);}
+}
+const spr=(x,y,L,col,a,g)=>L.forEach((l,i)=>put(x,y+i,l,col,a,g));
+
+/* scenery */
+const stars=Array.from({length:130},()=>({x:Math.floor(-40+rnd()*124),y:Math.floor(-16+rnd()*(G+12)),p:rnd()*6.28,s:.6+rnd()*1.8}));
+const gch=[',',"'",'`','.','"',','];
+const FL=[[3,4,'#ff4f8b'],[8,6,'#9b5de5'],[13,3,'#ff7b00'],[30,5,'#f15bb5'],[35,3,'#3a86ff'],[39,6,'#ff4f8b'],[42,4,'#9b5de5']]
+  .map((f,i)=>({x:f[0],h:f[1],c:f[2],t0:7.5+i*.55}));
+const CLOUD=["   .--.    "," .(    ).  ","(___.__)__)"];
+const SUN=[["  \\  |  /  ","   .---.   ","--(     )--","   '---'   ","  /  |  \\  "],
+           [" '.  |  .' ","   .---.   ","- (     ) -","   '---'   "," .'  |  '. "]];
+
+/* big heart: target cells */
+const tg=[];
+for(let r=0;r<G-4;r++)for(let c=0;c<C;c++){
+  const X=(c-21.5)/9,Y=(HR-r)/5+.15,f=(X*X+Y*Y-1)**3-X*X*Y**3;
+  if(f<=0)tg.push({tx:c,ty:r,d:rnd()*1.4,w:(rnd()-.5)*10,ch:rnd()<.55?'♥':rnd()<.5?'*':'+',
+    a:Math.atan2(r-HR,c-21.5),v:5+rnd()*10,col:rgb(mix([255,150,185],[230,10,70],cl((r-2)/13)))});
+}
+
+/* taps */
+const PAL=['#ff3d6e','#ff8fab','#ff006e','#ffb3c6','#ffd23f'];
+let taps=[];
+cv.addEventListener('pointerdown',e=>{
+  const gx=(e.clientX-ox)/cw-.5,gy=(e.clientY-oy)/ch-.5,b=performance.now()/1000;
+  for(let i=0;i<16;i++){const a=Math.random()*6.283,v=3+Math.random()*8;
+    taps.push({x:gx,y:gy,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-3,b,c:PAL[i%5],ch:Math.random()<.75?'♥':'*'});}
+  if(taps.length>500)taps=taps.slice(-500);
+});
+
+const start=performance.now();
+function frame(now){
+  const S=now/1000,t=((now-start)/1000)%T;
+  const d=t<5?0:t<10?ease((t-5)/5):t<28?1:1-cl((t-28)/4);
+  const F=t<28?1:1-cl((t-28)/2.5);
+  ctx.font=`700 ${fs}px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+
+  /* sky + earth */
+  const gr=ctx.createLinearGradient(0,0,0,oy+G*ch);
+  gr.addColorStop(0,rgb(l3([11,16,38],[96,56,120],[255,158,158],d)));
+  gr.addColorStop(1,rgb(l3([34,40,92],[236,128,128],[255,230,176],d)));
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=rgb(mix([16,24,28],[110,70,56],d));ctx.fillRect(0,oy+(G+.6)*ch,W,H);
+
+  for(const s of stars){const a=(1-d)*(.35+.65*(.5+.5*Math.sin(S*s.s+s.p)));
+    put(s.x,s.y,a>.8?'*':a>.55?'+':'.','#ffffff',a,a>.8?fs*.5:0);}
+
+  /* sun */
+  const sy=G+1-d*G,sf=SUN[Math.floor(S*2.5)%2].slice();
+  if(d>.95){sf[2]="--( ^ ^ )--";sf[3]="   '\\_/'   ";}
+  sf.forEach((l,i)=>{if(sy+i<G-.4)put(33,sy+i,l,'#ffb703',1,fs*1.2);});
+
+  /* rain cloud */
+  const cx=13+Math.max(0,t-5.5)**2*1.2;
+  if(cx<C+30){spr(cx,4,CLOUD,'#9aa6cf',cl(t/1.2),0);}
+  if(t<6.8){const ra=(t<6?1:1-(t-6)/.8)*cl(t/1.2);
+    for(let i=0;i<9;i++)put(cx+1+i,7+((t*11+i*2.7)%(G-7)),'|','#7fb2ff',ra*.85);}
+
+  /* big heart: gather, beat, burst */
+  if(t>16.5&&t<28.8){
+    const ph=(t*1.15)%1,beat=(Math.exp(-ph*9)+(ph>.22?.7*Math.exp(-(ph-.22)*9):0))*cl((t-19.8)/.6);
+    for(const p of tg){
+      const q=cl((t-16.5-p.d)/1.8);if(q<=0)continue;const e=ease(q);
+      let x=21.5+(p.tx-21.5)*e+Math.sin(q*Math.PI)*p.w*.4,y=(G-1)+(p.ty-(G-1))*e,a=Math.min(1,q*4);
+      if(t<25){const s=1+.08*beat;x=21.5+(x-21.5)*s;y=HR+.5+(y-HR-.5)*s;}
+      else{const k=t-25;x+=Math.cos(p.a)*p.v*k;y+=Math.sin(p.a)*p.v*k*.6+2.5*k*k;a*=1-k/3.6;}
+      put(x,y,p.ch,p.col,a,fs*.5);
+    }
+  }
+
+  /* ground */
+  const c0=Math.floor(-ox/cw)-1,c1=Math.ceil((W-ox)/cw)+1;
+  put(c0,G,'_'.repeat(c1-c0),rgb(mix([40,110,60],[46,139,87],d)));
+  for(let c=c0;c<c1;c++){
+    put(c,G+1,gch[hash(c+99)%6],rgb(mix([50,120,70],[63,157,90],d)),.9);
+    for(let r=G+2;r<R+8;r++)if(hash(c*31+r*7)%11===0)put(c,r,'.',rgb(mix([90,80,90],[200,160,120],d)),.6);
+  }
+
+  /* flowers */
+  FL.forEach((f,i)=>{
+    const g=cl((t-f.t0)/1.6);if(g<=0)return;
+    const n=Math.ceil(g*f.h),sw=Math.sin(S*1.6+i)*.25;
+    for(let j=0;j<n;j++){const s=j===1?(i%2?'\\|':'|/'):'|';
+      put(f.x-(s==='\\|'?1:0)+sw*j/f.h,G-1-j,s,'#2f9e55',F);}
+    const b=cl((t-f.t0-1.6)/.8);if(b<=0)return;
+    const hx=f.x-1+sw,hy=G-f.h-3;
+    if(b<.45)put(f.x+sw,G-f.h-1,'o',f.c,F);
+    else{spr(hx,hy,[".:.",": :","':'"],f.c,F*cl((b-.45)*3),fs*.3);put(hx+1,hy+1,'@','#ffd23f',F);}
+  });
+
+  /* cat */
+  if(t>11){
+    const walking=t<15,x=walking?-8+(t-11)/4*26.5:18.5,bob=walking?-Math.abs(Math.sin(S*12))*.15:0;
+    const blink=(t%3.2)<.15,leg=Math.floor(S*7)%2;
+    const L=walking?[" /\\_/\\ ","( o.o )",leg?" /   \\ ":"  ) (  "]
+                   :[" /\\_/\\ ",blink?"( -.- )":"( ^.^ )"," >   < "];
+    spr(x,G-3+bob,L,'#3d2347',F);
+    if(!walking){put(x+3,G-1,'♥','#ff3d6e',F,fs*.6);put(x+7,G-1,(S%1)<.5?'~':'-','#3d2347',F);}
+    for(let i=0;i<3;i++){const k=t-15-i*.35;
+      if(k>0&&k<1.3)put(21.5+(i-1)*1.3+Math.sin(k*8)*.3,G-2-k*4,'♥','#ff3d6e',1-k/1.3,fs*.5);}
+  }
+
+  /* tap hearts */
+  taps=taps.filter(p=>S-p.b<1.8);
+  for(const p of taps){const k=S-p.b;
+    put(p.x+p.vx*k,p.y+p.vy*k-2*k*k,p.ch,p.c,1-k/1.8,fs*.5);}
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script></body></html>
