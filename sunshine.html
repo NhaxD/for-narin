@@ -22,14 +22,16 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 #go.hide{display:none}
 #song{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:999px;background:#e63946;color:#fff;font:700 clamp(20px,5.5vw,28px) Caveat,cursive;text-decoration:none;box-shadow:0 4px 18px rgba(230,57,70,.5);white-space:nowrap}
 #song.show{display:block}
-#yt{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;width:150px;height:84px;border-radius:10px;overflow:hidden;
-  opacity:.85;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#yt{display:none;position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.001;pointer-events:none;overflow:hidden}
+#mute{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:46px;height:46px;border:0;border-radius:50%;background:rgba(45,22,64,.55);color:#fff;font-size:22px;cursor:pointer}
+#mute.show{display:block}
 #yt iframe{width:100%;height:100%;border:0}
 </style></head><body>
 <canvas id="c" role="img" aria-label="Animated Christmas ASCII scene: snow turns to sunshine, flowers and a tree appear, a cat brings a heart that grows big and bursts"></canvas>
 <div id="cap" aria-live="polite"></div>
 <div id="yt"><div id="ytp"></div></div>
 <a id="song" href="https://www.youtube.com/watch?v=E8gmARGvPlI" target="_blank" rel="noopener">♫ Play Last Christmas</a>
+<button id="mute" type="button" aria-label="Music on or off">♫</button>
 <button id="go" type="button"><b>♥</b>Tap to open</button>
 <script>
 {
@@ -106,13 +108,15 @@ const showSong=()=>document.getElementById('song').classList.add('show');
 window.onYouTubeIframeAPIReady=()=>{
   yt=new YT.Player('ytp',{videoId:VIDS[vi],playerVars:{playsinline:1,rel:0,controls:1},events:{
     onReady:()=>{document.getElementById('yt').style.display='block';if(want)yt.playVideo()},
-    onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('song').classList.remove('show')}if(e.data===0)yt.playVideo()},
+    onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('mute').classList.add('show');document.getElementById('song').classList.remove('show')}if(e.data===0)yt.playVideo()},
     onError:()=>{document.getElementById('yt').style.display='none';if(want)showSong()}
   }});
 };
 const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
 
 let start=null;
+document.getElementById('mute').addEventListener('click',e=>{if(!yt)return;const b=e.currentTarget;
+  if(yt.isMuted()){yt.unMute();b.textContent='♫';b.style.opacity=1}else{yt.mute();b.textContent='✕';b.style.opacity=.7}});
 document.getElementById('go').addEventListener('click',e=>{
   e.currentTarget.classList.add('hide');start=performance.now();want=true;
   try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(err){}
