@@ -21,16 +21,18 @@ canvas{display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highli
 #go b{font:700 clamp(58px,17vw,92px)/1 system-ui;color:#ff4f8b;text-shadow:0 0 26px rgba(255,79,139,.6);animation:bt 1.1s infinite}
 @keyframes bt{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
 #go.hide{display:none}
-#yt{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.001;pointer-events:none;overflow:hidden}
-#yt iframe{width:100%;height:100%;border:0}
-#mute{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:44px;height:44px;border:0;border-radius:50%;
-  background:rgba(255,255,255,.7);color:#e0457b;font-size:20px;cursor:pointer}
-#mute.show{display:block}
+#sp{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);width:min(94vw,440px);height:80px;z-index:4;border-radius:14px;overflow:hidden;box-shadow:0 6px 20px rgba(224,69,123,.22)}
+#sp iframe{display:block;border:0}
+#hint{position:fixed;top:calc(env(safe-area-inset-top) + 96px);left:50%;transform:translateX(-50%);z-index:4;background:#fff;color:#e0457b;font:700 clamp(22px,6vw,30px)/1.1 Caveat,cursive;
+  padding:6px 18px 8px;border-radius:18px;box-shadow:0 6px 18px rgba(224,69,123,.2);display:none;white-space:nowrap;animation:nudge 1.2s infinite}
+#hint::before{content:'';position:absolute;top:-9px;left:50%;margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom-color:#fff}
+#hint.show{display:block}
+@keyframes nudge{50%{transform:translate(-50%,-5px)}}
 </style></head><body>
 <canvas id="c" role="img" aria-label="Cartoon: two chibi characters meet, hold hands, hug, he gives her flowers and she kisses his cheek"></canvas>
 <div id="cap" aria-live="polite"></div>
-<div id="yt"><div id="ytp"></div></div>
-<button id="mute" type="button" aria-label="Music on or off">♫</button>
+<div id="sp"><div id="spp"></div></div>
+<div id="hint">tap ▶ for our song 🎵</div>
 <button id="go" type="button"><b>♥</b>tap to open</button>
 <script>
 {
@@ -208,16 +210,15 @@ requestAnimationFrame(frame);
 cv.addEventListener('pointerdown',e=>{trySong();const S=performance.now()/1000;
   for(let i=0;i<6;i++)taps.push({x:e.clientX,y:e.clientY,dx:(Math.random()-.5)*120,dy:(Math.random()-.5)*40,b:S-i*.05,c:['#ff6f9f','#ff8fb8','#ffd84d','#c79bff'][i%4]})});
 
-// music: Touch My Body through a hidden YouTube player; phones only allow sound after a tap
-const VIDS=['8gQA4-1G5tc','9b8erWuBA44'];let yt=null,ytOK=false,want=false,vi=0;
-window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDS[0],playerVars:{playsinline:1,rel:0},events:{
-  onReady:()=>{if(want)trySong()},
-  onStateChange:e=>{if(e.data===1){ytOK=true;document.getElementById('mute').classList.add('show')}if(e.data===0)yt.playVideo()},
-  onError:()=>{if(++vi<VIDS.length)yt.loadVideoById(VIDS[vi])}}})};
-const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
-function trySong(){if(ytOK||!want)return;try{if(yt&&yt.playVideo){yt.unMute();yt.playVideo()}}catch(e){}}
-document.getElementById('go').addEventListener('click',e=>{e.currentTarget.classList.add('hide');want=true;start=performance.now();trySong()});
-document.getElementById('mute').addEventListener('click',e=>{if(!yt)return;const b=e.currentTarget;
-  if(yt.isMuted()){yt.unMute();b.textContent='♫'}else{yt.mute();b.textContent='✕'}});
+// music: Touch My Body through Spotify's player (no YouTube ads). With Spotify Premium and logged in,
+// the full song plays; otherwise Spotify may only play a preview. If the tap can't start it, a hint points at ▶.
+let sp=null,playing=false,want=false;
+window.onSpotifyIframeApiReady=api=>{api.createController(document.getElementById('spp'),{uri:'spotify:track:2aEuXA1KswHlCGPOuPmCOW',width:'100%',height:80},c=>{
+  sp=c;c.addListener('playback_update',e=>{playing=!e.data.isPaused;if(playing)document.getElementById('hint').classList.remove('show')});
+  c.addListener('ready',()=>{if(want)trySong()})})};
+const sc=document.createElement('script');sc.src='https://open.spotify.com/embed/iframe-api/v1';sc.async=true;document.head.appendChild(sc);
+function trySong(){if(playing||!want||!sp)return;try{sp.play()}catch(e){}}
+document.getElementById('go').addEventListener('click',e=>{e.currentTarget.classList.add('hide');want=true;start=performance.now();trySong();
+  setTimeout(()=>{if(!playing)document.getElementById('hint').classList.add('show')},2500)});
 }
 </script></body></html>
