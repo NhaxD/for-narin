@@ -1,0 +1,105 @@
+/* VOICE   sweet, playful, storybook
+   IDEA    a picture book page that talks back
+   PICTURE Lumi standing in her garden, the garden repainting itself with her answers
+   COLOUR  strawberry milk, lavender, baby blue, cream, cocoa ink
+   TYPE    Baloo 2 for Lumi's voice, Nunito for buttons; LAYOUT garden full bleed, Lumi centre, panel below */
+:root {
+  --ink: #6b4250;
+  --pink: #ff5f95;
+  --pink-deep: #e0457b;
+  --pink-soft: #ffd3e2;
+  --cream: #fffaf3;
+  color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: #ffe3ee; color: var(--ink); font: 700 16px/1.45 Nunito, system-ui, sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.app { position: fixed; inset: 0; overflow: hidden; }
+.garden { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding: calc(env(safe-area-inset-top) + 44px) 12px calc(env(safe-area-inset-bottom) + 12px); gap: 6px; }
+.lumi-wrap { flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center; min-height: 0; width: 100%; pointer-events: none; }
+.lumi-wrap.side { justify-content: flex-start; padding-left: 4vw; flex: 0 0 auto; }
+.scene-butterflies .lumi-wrap.side { position: absolute; left: 0; bottom: 34vh; }
+.lumi { flex: none; filter: drop-shadow(0 6px 10px rgba(150, 70, 110, .12)); }
+
+.panel { width: min(100%, 480px); flex: none; }
+.scene { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+/* Lumi's speech bubble */
+.bubble { position: relative; width: 100%; text-align: left; border: 0; cursor: pointer; background: #fff; border-radius: 26px;
+  padding: 14px 18px 16px; box-shadow: 0 10px 28px rgba(224, 69, 123, .16), inset 0 0 0 3px var(--pink-soft); }
+.bubble::before { content: ''; position: absolute; left: 50%; top: -11px; width: 22px; height: 22px; background: #fff; transform: translateX(-50%) rotate(45deg);
+  box-shadow: -3px -3px 0 0 var(--pink-soft); border-radius: 4px; }
+.scene-grow .bubble::before, .scene-build .bubble::before, .scene-butterflies .bubble::before { left: 18%; }
+.who { position: absolute; top: -13px; left: 18px; background: var(--pink); color: #fff; font: 800 13px Nunito; padding: 3px 12px; border-radius: 99px; z-index: 1; }
+.say { display: block; font: 700 clamp(19px, 5vw, 23px)/1.28 'Baloo 2', Nunito, system-ui; color: var(--ink); text-wrap: pretty; }
+.ghost { visibility: hidden; }
+.next { position: absolute; right: 16px; bottom: 6px; font: 800 12px Nunito; color: var(--pink); }
+
+/* answers */
+.choices { width: 100%; display: grid; gap: 8px; }
+.choice { border: 0; cursor: pointer; text-align: left; background: rgba(255, 255, 255, .92); border-radius: 18px; padding: 11px 16px; min-height: 46px;
+  font: 800 clamp(15px, 4.2vw, 17px)/1.25 Nunito; color: var(--ink); box-shadow: 0 4px 0 #ffc2d6, 0 8px 18px rgba(224, 69, 123, .12); }
+.choice:focus-visible, .btn:focus-visible, .tool:focus-visible, .swatches button:focus-visible, .bubble:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+.btn { border: 0; cursor: pointer; background: var(--pink); color: #fff; border-radius: 999px; padding: 12px 26px; min-height: 48px; font: 800 17px Nunito;
+  box-shadow: 0 5px 0 var(--pink-deep), 0 10px 20px rgba(224, 69, 123, .25); }
+.btn.ghost { background: #fff; color: var(--pink-deep); box-shadow: 0 5px 0 #ffc2d6; }
+.row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* games */
+.play { width: 100%; height: min(30vh, 230px); background: rgba(255, 255, 255, .55); border-radius: 26px; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .8); }
+.svgtip { font: 800 13px Nunito; fill: var(--pink-deep); }
+.swatches { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.swatches button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff; cursor: pointer; box-shadow: 0 4px 10px rgba(107, 66, 80, .2); }
+.swatches.small button { width: 32px; height: 32px; border-width: 3px; }
+.swatches button.sel { outline: 3px solid var(--pink); outline-offset: 2px; }
+.flyzone { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 40px); height: 52vh; z-index: 3; }
+.fly { position: absolute; border: 0; background: none; padding: 6px; margin: -37px 0 0 -37px; cursor: pointer; touch-action: manipulation; }
+.count { display: flex; gap: 6px; font-size: 26px; }
+.count span { filter: grayscale(1) opacity(.35); transition: filter .3s, transform .3s; }
+.count span.on { filter: none; transform: scale(1.15); }
+.spark { position: absolute; width: 0; height: 0; pointer-events: none; }
+.spark svg { position: absolute; }
+.plot { width: 100%; height: auto; max-height: 30vh; display: block; cursor: crosshair; touch-action: manipulation; }
+.plot.small { max-height: 18vh; cursor: default; }
+.tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.tool { border: 0; background: rgba(255, 255, 255, .9); border-radius: 14px; height: 44px; display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 #ffd3e2; }
+.tool.sel { background: #fff; box-shadow: 0 0 0 3px var(--pink), 0 3px 0 #ffd3e2; }
+.reward { width: min(78vw, 300px); aspect-ratio: 1.2; background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, .7) 60%, rgba(255, 255, 255, 0) 72%); }
+.frame { background: #fff; padding: 8px 8px 4px; border-radius: 18px; box-shadow: 0 10px 24px rgba(224, 69, 123, .2); text-align: center; width: min(70vw, 260px); }
+.frame span { font: 700 18px 'Baloo 2', Nunito; color: var(--pink-deep); }
+
+/* effects */
+.confetti, .hearts { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.confetti i { position: absolute; left: 0; top: 0; }
+.hearts span { position: absolute; top: 0; }
+
+/* top bar */
+.dots { position: absolute; top: calc(env(safe-area-inset-top) + 16px); left: 16px; display: flex; gap: 6px; z-index: 6; }
+.dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .75); box-shadow: inset 0 0 0 2px #ffc2d6; }
+.dots .done { background: #ffb6cf; }
+.dots .now { background: var(--pink); width: 22px; border-radius: 9px; }
+.music { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 10px; z-index: 10; border: 0; cursor: pointer; background: rgba(255, 255, 255, .88);
+  border-radius: 999px; padding: 6px 12px 6px 8px; display: flex; align-items: center; gap: 4px; min-height: 44px; box-shadow: 0 4px 12px rgba(224, 69, 123, .18); }
+.music span { font-size: 20px; }
+.music small { font: 800 12px Nunito; color: var(--pink-deep); }
+.music.on { background: #fff; box-shadow: 0 0 0 3px var(--pink), 0 4px 12px rgba(224, 69, 123, .25); }
+.yt-hide { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: .001; pointer-events: none; overflow: hidden; z-index: -1; }
+.yt-hide iframe { width: 100%; height: 100%; border: 0; }
+
+@media (min-width: 720px) {
+  .stage { padding-bottom: 28px; }
+  .choices { grid-template-columns: 1fr 1fr; }
+  .choices .choice:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; min-width: 50%; }
+  .tools { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+@media (max-height: 640px) {
+  .say { font-size: 18px; }
+  .choice { padding: 8px 14px; min-height: 40px; }
+  .play { height: 24vh; }
+}
